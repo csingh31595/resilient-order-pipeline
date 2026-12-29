@@ -1,0 +1,11 @@
+{
+  "id": "0b6f4c1e-5a2d-4c1b-9a3e-2f7d8e6c4b10",
+  "priority": 1,
+  "metadata": { "comment": "Loaded and removed by chaos/degrade-partner.sh: every call for partner-degraded returns 503." },
+  "request": { "method": "POST", "urlPathPattern": "/partner-degraded/confirmations" },
+  "response": {
+    "status": 503,
+    "jsonBody": { "error": "partner temporarily unavailable" },
+    "headers": { "Content-Type": "application/json" }
+  }
+}

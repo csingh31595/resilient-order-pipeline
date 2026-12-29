@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: resilient-order-pipeline
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092,localhost:9093,localhost:9094}
+    consumer:
+      group-id: order-pipeline-consumer
+      auto-offset-reset: earliest
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+# No authentication on the actuator endpoints, so listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
+app:
+  partner:
+    allowed-ids: ${PARTNER_IDS:healthy-partner,partner-degraded}  # others go straight to the DLQ
+    base-url: ${PARTNER_BASE_URL:http://localhost:8089}  # WireMock for local dev
+    connect-timeout: 2s
+    read-timeout: 5s   # 3 attempts plus backoff must stay under claim-ttl-seconds
+  pipeline:
+    max-attempts: 5
+    idempotency:
+      claim-ttl-seconds: 60       # must exceed p99.9 processing time; see ADR-0002
+      completed-ttl-hours: 72     # covers worst-case late redelivery window
+
+resilience4j:
+  circuitbreaker:
+    configs:   # template; one breaker per partnerId is created from it
+      partnerService:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50       # open circuit at 50% failure rate
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true
+  retry:
+    instances:
+      partnerService:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        ignore-exceptions:   # an open breaker should fail fast
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics, circuitbreakers, dlqreplay
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.example.orderpipeline: INFO

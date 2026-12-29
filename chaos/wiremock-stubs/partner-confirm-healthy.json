@@ -1,0 +1,10 @@
+{
+  "priority": 10,
+  "request": { "method": "POST", "urlPathPattern": "/[^/]+/confirmations" },
+  "response": {
+    "status": 200,
+    "jsonBody": { "confirmationId": "{{randomValue type='UUID'}}", "status": "CONFIRMED" },
+    "headers": { "Content-Type": "application/json" },
+    "transformers": ["response-template"]
+  }
+}
